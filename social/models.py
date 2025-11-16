@@ -14,38 +14,47 @@ from django.utils.text import slugify
 class UserManager(BaseUserManager):
     use_in_migrations = True
 
-    def _create_user(self, email, password, **extra_fields):
+    def _create_user(self, email, password, username, **extra_fields):
         if not email:
-            raise ValueError("The given email must be set")
+            raise ValueError("Email must be set")
+        if not username:
+            raise ValueError("Username must be set")
+
         email = self.normalize_email(email)
-        user = self.model(email=email, **extra_fields)
+        user = self.model(email=email, username=username, **extra_fields)
         user.set_password(password)
         user.save(using=self._db)
         return user
 
-    def create_user(self, email, password=None, **extra_fields):
+    def create_user(self, email, password=None, username=None, **extra_fields):
         extra_fields.setdefault("is_staff", False)
         extra_fields.setdefault("is_superuser", False)
-        return self._create_user(email, password, **extra_fields)
 
-    def create_superuser(self, email, password, **extra_fields):
+        if not username:
+            raise ValueError("Username must be set")
+
+        return self._create_user(email, password, username, **extra_fields)
+
+    def create_superuser(self, email, password, username=None, **extra_fields):
         extra_fields.setdefault("is_staff", True)
         extra_fields.setdefault("is_superuser", True)
+
+        if not username:
+            raise ValueError("Username must be set")
 
         if extra_fields.get("is_staff") is not True:
             raise ValueError("Superuser must have is_staff=True.")
         if extra_fields.get("is_superuser") is not True:
             raise ValueError("Superuser must have is_superuser=True.")
 
-        return self._create_user(email, password, **extra_fields)
+        return self._create_user(email, password, username, **extra_fields)
 
 
 class User(AbstractUser):
-    username = None
     email = models.EmailField(_("email address"), unique=True)
 
     USERNAME_FIELD = "email"
-    REQUIRED_FIELDS = []
+    REQUIRED_FIELDS = ["username"]
 
     objects = UserManager()
 
@@ -64,7 +73,7 @@ class Profile(models.Model):
     date_of_birth = models.DateField(null=True, blank=True)
 
     def __str__(self):
-        return f"Profile: {self.user.email}"
+        return f"Profile: {self.user.username}"
 
 
 class Follow(models.Model):
@@ -96,7 +105,7 @@ class Post(models.Model):
     is_published = models.BooleanField(default=False)
 
     def __str__(self):
-        return f"Post by {self.author.email}"
+        return f"Post by {self.author.username}"
 
 
 def post_media_file_path(instance, filename):
@@ -131,7 +140,7 @@ class Like(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.user} liked {self.post}"
+        return f"{self.user.username} liked {self.post}"
 
 
 class Comment(models.Model):
@@ -146,4 +155,4 @@ class Comment(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
-        return f"Comment by {self.author.email}"
+        return f"Comment by {self.author.username}"
