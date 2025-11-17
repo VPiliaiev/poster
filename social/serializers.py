@@ -2,6 +2,8 @@ from django.contrib.auth import get_user_model, authenticate
 from rest_framework import serializers
 from django.utils.translation import gettext as _
 
+from social.models import Profile
+
 
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
@@ -58,3 +60,20 @@ class AuthTokenSerializer(serializers.Serializer):
 
         attrs["user"] = user
         return attrs
+
+
+class ProfileListSerializer(serializers.ModelSerializer):
+    username = serializers.CharField(source="user.username")
+
+    class Meta:
+        model = Profile
+        fields = ["id", "username", "image"]
+
+
+class ProfileDetailSerializer(serializers.ModelSerializer):
+    username = serializers.CharField(source="user.username")
+    email = serializers.CharField(source="user.email")
+
+    class Meta:
+        model = Profile
+        fields = ["id", "username", "email", "bio", "image", "date_of_birth"]
