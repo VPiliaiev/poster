@@ -1,7 +1,14 @@
 from django.urls import path
 
 from social import views
-from social.views import CreateUserView, ManageUserView, LogoutView
+from social.views import (
+    CreateUserView,
+    ManageUserView,
+    LogoutView,
+    FollowView,
+    FollowersListView,
+    FollowingListView,
+)
 from rest_framework_simplejwt.views import (
     TokenObtainPairView,
     TokenRefreshView,
@@ -21,5 +28,8 @@ urlpatterns = [
         views.ProfileDetailView.as_view(),
         name="profile-detail",
     ),
+    path("follow/<str:username>/", FollowView.as_view(), name="follow-action"),
+    path("followers/", FollowersListView.as_view(), name="followers-list"),
+    path("following/", FollowingListView.as_view(), name="following-list"),
 ]
 app_name = "social"

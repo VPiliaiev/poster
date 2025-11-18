@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model, authenticate
 from rest_framework import serializers
 from django.utils.translation import gettext as _
 
-from social.models import Profile
+from social.models import Profile, Follow
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -77,3 +77,19 @@ class ProfileDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = Profile
         fields = ["id", "username", "email", "bio", "image", "date_of_birth"]
+
+
+class FollowerSerializer(serializers.ModelSerializer):
+    user = serializers.CharField(source="follower.username", read_only=True)
+
+    class Meta:
+        model = Follow
+        fields = ["id", "user", "created_at"]
+
+
+class FollowingSerializer(serializers.ModelSerializer):
+    user = serializers.CharField(source="following.username", read_only=True)
+
+    class Meta:
+        model = Follow
+        fields = ["id", "user", "created_at"]
