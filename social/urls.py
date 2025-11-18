@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import path, include
 
 from social import views
 from social.views import (
@@ -8,12 +8,17 @@ from social.views import (
     FollowView,
     FollowersListView,
     FollowingListView,
+    PostViewSet,
 )
 from rest_framework_simplejwt.views import (
     TokenObtainPairView,
     TokenRefreshView,
     TokenVerifyView,
 )
+from rest_framework.routers import DefaultRouter
+
+router = DefaultRouter()
+router.register("posts", PostViewSet)
 
 urlpatterns = [
     path("register/", CreateUserView.as_view(), name="create"),
@@ -31,5 +36,6 @@ urlpatterns = [
     path("follow/<str:username>/", FollowView.as_view(), name="follow-action"),
     path("followers/", FollowersListView.as_view(), name="followers-list"),
     path("following/", FollowingListView.as_view(), name="following-list"),
+    path("", include(router.urls)),
 ]
 app_name = "social"

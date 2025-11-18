@@ -1,19 +1,22 @@
-from rest_framework import generics, status
+from rest_framework import generics, status, viewsets
 from rest_framework.generics import get_object_or_404
 
-from social.models import Profile, User, Follow
-from social.permissions import IsProfileOwner
+from social.models import Profile, User, Follow, Post
+from social.permissions import IsProfileOwner, IsAuthorOrReadOnly
 from social.serializers import (
     UserSerializer,
     ProfileListSerializer,
     ProfileDetailSerializer,
     FollowingSerializer,
     FollowerSerializer,
+    PostListSerializer,
+    PostDetailSerializer,
 )
 from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework.response import Response
+from django.utils.dateparse import parse_date
 
 
 class CreateUserView(generics.CreateAPIView):
@@ -123,3 +126,51 @@ class FollowingListView(generics.ListAPIView):
             .select_related("follower", "following")
             .order_by("-created_at")
         )
+
+
+class PostViewSet(viewsets.ModelViewSet):
+    queryset = Post.objects.select_related("author").order_by("-created_at")
+    permission_classes = [IsAuthenticatedOrReadOnly, IsAuthorOrReadOnly]
+
+    def get_serializer_class(self):
+        if self.action == "list":
+            return PostListSerializer
+        return PostDetailSerializer
+
+    def perform_create(self, serializer):
+        serializer.save(author=self.request.user)
+
+    @staticmethod
+    def _param_to_str(query_string):
+        return [
+            str_param.strip()
+            for str_param in query_string.split(",")
+            if str_param.strip()
+        ]
+
+    @staticmethod
+    def _param_to_date(query_string):
+        return parse_date(query_string)
+
+    def get_queryset(self):
+        queryset = self.queryset
+
+        author_username = self.request.query_params.get("author")
+        content_post = self.request.query_params.get("content")
+        post_created_at = self.request.query_params.get("created_at")
+
+        if author_username:
+            author_list = self._param_to_str(author_username)
+
+            queryset = queryset.filter(author__username__in=author_list)
+
+        if content_post:
+            queryset = queryset.filter(content__icontains=content_post.strip())
+
+        if post_created_at:
+            date_parsed = self._param_to_date(post_created_at)
+
+            if date_parsed:
+                queryset = queryset.filter(created_at__date=date_parsed)
+
+        return queryset

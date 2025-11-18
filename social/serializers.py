@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model, authenticate
 from rest_framework import serializers
 from django.utils.translation import gettext as _
 
-from social.models import Profile, Follow
+from social.models import Profile, Follow, Post
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -93,3 +93,27 @@ class FollowingSerializer(serializers.ModelSerializer):
     class Meta:
         model = Follow
         fields = ["id", "user", "created_at"]
+
+
+class PostListSerializer(serializers.ModelSerializer):
+    author = serializers.CharField(source="author.username", read_only=True)
+
+    class Meta:
+        model = Post
+        fields = ("id", "author", "content", "is_published", "created_at")
+
+
+class PostDetailSerializer(serializers.ModelSerializer):
+    author = serializers.CharField(source="author.username", read_only=True)
+
+    class Meta:
+        model = Post
+        fields = (
+            "id",
+            "author",
+            "content",
+            "is_published",
+            "created_at",
+            "updated_at",
+            "published_at",
+        )
