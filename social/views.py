@@ -1,7 +1,13 @@
 from rest_framework import generics, status, viewsets
 from rest_framework.generics import get_object_or_404
 
-from social.models import Profile, User, Follow, Post
+from social.models import (
+    Profile,
+    User,
+    Follow,
+    Post,
+    Like, Media
+)
 from social.permissions import IsProfileOwner, IsAuthorOrReadOnly
 from social.serializers import (
     UserSerializer,
@@ -11,12 +17,17 @@ from social.serializers import (
     FollowerSerializer,
     PostListSerializer,
     PostDetailSerializer,
+    CommentSerializer,
+    CommentCreateSerializer, MediaSerializer,
 )
 from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework.response import Response
 from django.utils.dateparse import parse_date
+from rest_framework.decorators import action
+from rest_framework.parsers import MultiPartParser, FormParser
+
 
 
 class CreateUserView(generics.CreateAPIView):
@@ -132,6 +143,11 @@ class PostViewSet(viewsets.ModelViewSet):
     queryset = Post.objects.select_related("author").order_by("-created_at")
     permission_classes = [IsAuthenticatedOrReadOnly, IsAuthorOrReadOnly]
 
+    def get_permissions(self):
+        if self.action in ["like", "dislike", "comments", "media"]:
+            return [IsAuthenticated()]
+        return [IsAuthenticatedOrReadOnly(), IsAuthorOrReadOnly()]
+
     def get_serializer_class(self):
         if self.action == "list":
             return PostListSerializer
@@ -174,3 +190,44 @@ class PostViewSet(viewsets.ModelViewSet):
                 queryset = queryset.filter(created_at__date=date_parsed)
 
         return queryset
+
+    @action(detail=True, methods=["post"])
+    def like(self, request, pk=None):
+        post = self.get_object()
+        like, created = Like.objects.get_or_create(user=request.user, post=post)
+        if not created:
+            return Response({"detail": "Already liked"}, status=400)
+        return Response({"detail": "Liked"}, status=201)
+
+    @action(detail=True, methods=["delete"])
+    def dislike(self, request, pk=None):
+        post = self.get_object()
+        Like.objects.filter(user=request.user, post=post).delete()
+        return Response({"detail": "Disliked"}, status=204)
+
+    @action(detail=True, methods=["get", "post"])
+    def comments(self, request, pk=None):
+        post = self.get_object()
+
+        if request.method == "GET":
+            queryset = post.post_comments.all()
+            serializer = CommentSerializer(queryset, many=True)
+            return Response(serializer.data)
+
+        if request.method == "POST":
+            serializer = CommentCreateSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            serializer.save(author=request.user, post=post)
+            return Response(CommentSerializer(serializer.instance).data, status=201)
+
+    @action(detail=True, methods=["post"], parser_classes=[MultiPartParser, FormParser])
+    def media(self, request, pk=None):
+        post = self.get_object()
+        files = request.FILES.getlist("file")
+        media_instances = []
+        for item in files:
+            media_type = request.data.get("type", "Image")
+            media_obj = Media.objects.create(post=post, file=item, type=media_type)
+            media_instances.append(media_obj)
+        serializer = MediaSerializer(media_instances, many=True)
+        return Response(serializer.data, status=201)

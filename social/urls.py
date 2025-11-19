@@ -18,7 +18,7 @@ from rest_framework_simplejwt.views import (
 from rest_framework.routers import DefaultRouter
 
 router = DefaultRouter()
-router.register("posts", PostViewSet)
+router.register("posts", PostViewSet, basename="posts")
 
 urlpatterns = [
     path("register/", CreateUserView.as_view(), name="create"),

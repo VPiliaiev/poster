@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model, authenticate
 from rest_framework import serializers
 from django.utils.translation import gettext as _
 
-from social.models import Profile, Follow, Post
+from social.models import Profile, Follow, Post, Media, Comment
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -103,8 +103,35 @@ class PostListSerializer(serializers.ModelSerializer):
         fields = ("id", "author", "content", "is_published", "created_at")
 
 
-class PostDetailSerializer(serializers.ModelSerializer):
+class MediaSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Media
+        fields = ("id", "file", "type")
+
+
+class CommentSerializer(serializers.ModelSerializer):
     author = serializers.CharField(source="author.username", read_only=True)
+
+    class Meta:
+        model = Comment
+        fields = ("id", "author", "content", "created_at")
+
+
+class CommentCreateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Comment
+        fields = ("content",)
+
+
+class PostDetailSerializer(serializers.ModelSerializer):
+    media = MediaSerializer(many=True, read_only=True)
+    likes_count = serializers.IntegerField(source="post_likes.count", read_only=True)
+    comments = CommentSerializer(many=True, source="post_comments", read_only=True)
+    liked_users = serializers.SerializerMethodField()
+    author = serializers.CharField(source="author.username", read_only=True)
+
+    def get_liked_users(self, obj):
+        return [like.user.username for like in obj.post_likes.all()]
 
     class Meta:
         model = Post
@@ -116,4 +143,8 @@ class PostDetailSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
             "published_at",
+            "media",
+            "likes_count",
+            "liked_users",
+            "comments",
         )
