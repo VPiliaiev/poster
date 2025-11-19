@@ -109,6 +109,14 @@ class MediaSerializer(serializers.ModelSerializer):
         fields = ("id", "file", "type")
 
 
+class MediaUploadSerializer(serializers.Serializer):
+    file = serializers.ListField(
+        child=serializers.FileField(),
+        help_text="One or multiple files"
+    )
+    type = serializers.CharField(default="Image")
+
+
 class CommentSerializer(serializers.ModelSerializer):
     author = serializers.CharField(source="author.username", read_only=True)
 

@@ -1,13 +1,7 @@
 from rest_framework import generics, status, viewsets
 from rest_framework.generics import get_object_or_404
 
-from social.models import (
-    Profile,
-    User,
-    Follow,
-    Post,
-    Like, Media
-)
+from social.models import Profile, User, Follow, Post, Like, Media
 from social.permissions import IsProfileOwner, IsAuthorOrReadOnly
 from social.serializers import (
     UserSerializer,
@@ -18,7 +12,8 @@ from social.serializers import (
     PostListSerializer,
     PostDetailSerializer,
     CommentSerializer,
-    CommentCreateSerializer, MediaSerializer,
+    CommentCreateSerializer,
+    MediaSerializer, MediaUploadSerializer,
 )
 from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly
 from rest_framework.views import APIView
@@ -27,7 +22,7 @@ from rest_framework.response import Response
 from django.utils.dateparse import parse_date
 from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser, FormParser
-
+from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes, OpenApiResponse
 
 
 class CreateUserView(generics.CreateAPIView):
@@ -191,6 +186,40 @@ class PostViewSet(viewsets.ModelViewSet):
 
         return queryset
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                name="author",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                description="Filter posts by author username (ex. ?author=admin)",
+            ),
+            OpenApiParameter(
+                name="content",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                description="Filter posts by content (ex. ?content=Python)",
+            ),
+            OpenApiParameter(
+                name="post_created_at",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                description="Filter by creation date (ex. ?post_created_at=2025-01-01)",
+            ),
+        ]
+    )
+    def list(self, request, *args, **kwargs):
+        return super().list(request, *args, **kwargs)
+
+    @extend_schema(
+        summary="Like a post",
+        description="Adds a like from the authenticated user",
+        responses={
+            201: OpenApiResponse(description="Liked"),
+            400: OpenApiResponse(description="Already liked"),
+            403: OpenApiResponse(description="Authentication required"),
+        },
+    )
     @action(detail=True, methods=["post"])
     def like(self, request, pk=None):
         post = self.get_object()
@@ -199,12 +228,31 @@ class PostViewSet(viewsets.ModelViewSet):
             return Response({"detail": "Already liked"}, status=400)
         return Response({"detail": "Liked"}, status=201)
 
+    @extend_schema(
+        summary="Remove like from post",
+        description="Deletes the like of the authenticated user if it exists.",
+        responses={
+            204: OpenApiResponse(description="Disliked"),
+            403: OpenApiResponse(description="Authentication required"),
+        }
+    )
     @action(detail=True, methods=["delete"])
     def dislike(self, request, pk=None):
         post = self.get_object()
         Like.objects.filter(user=request.user, post=post).delete()
         return Response({"detail": "Disliked"}, status=204)
 
+    @extend_schema(
+        methods=["GET"],
+        summary="List post comments",
+        responses=CommentSerializer(many=True)
+    )
+    @extend_schema(
+        methods=["POST"],
+        summary="Add comment to post",
+        request=CommentCreateSerializer,
+        responses={201: CommentSerializer}
+    )
     @action(detail=True, methods=["get", "post"])
     def comments(self, request, pk=None):
         post = self.get_object()
@@ -220,14 +268,31 @@ class PostViewSet(viewsets.ModelViewSet):
             serializer.save(author=request.user, post=post)
             return Response(CommentSerializer(serializer.instance).data, status=201)
 
+    @extend_schema(
+        summary="Upload media files to post",
+        description="Uploads images or videos using multipart/form-data.",
+        request=MediaUploadSerializer,
+        responses={201: MediaSerializer(many=True)}
+    )
     @action(detail=True, methods=["post"], parser_classes=[MultiPartParser, FormParser])
     def media(self, request, pk=None):
+
+        serializer = MediaUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
         post = self.get_object()
+
         files = request.FILES.getlist("file")
+        media_type = serializer.validated_data.get("type", "Image")
+
         media_instances = []
+
         for item in files:
-            media_type = request.data.get("type", "Image")
-            media_obj = Media.objects.create(post=post, file=item, type=media_type)
+            media_obj = Media.objects.create(
+                post=post,
+                file=item,
+                type=media_type
+            )
             media_instances.append(media_obj)
-        serializer = MediaSerializer(media_instances, many=True)
-        return Response(serializer.data, status=201)
+
+        return Response(MediaSerializer(media_instances, many=True).data, status=201)
