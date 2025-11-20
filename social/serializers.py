@@ -111,8 +111,7 @@ class MediaSerializer(serializers.ModelSerializer):
 
 class MediaUploadSerializer(serializers.Serializer):
     file = serializers.ListField(
-        child=serializers.FileField(),
-        help_text="One or multiple files"
+        child=serializers.FileField(), help_text="One or multiple files"
     )
     type = serializers.CharField(default="Image")
 

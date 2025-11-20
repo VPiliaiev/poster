@@ -13,7 +13,8 @@ from social.serializers import (
     PostDetailSerializer,
     CommentSerializer,
     CommentCreateSerializer,
-    MediaSerializer, MediaUploadSerializer,
+    MediaSerializer,
+    MediaUploadSerializer,
 )
 from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly
 from rest_framework.views import APIView
@@ -22,7 +23,7 @@ from rest_framework.response import Response
 from django.utils.dateparse import parse_date
 from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser, FormParser
-from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes, OpenApiResponse
+from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiResponse
 
 
 class CreateUserView(generics.CreateAPIView):
@@ -234,7 +235,7 @@ class PostViewSet(viewsets.ModelViewSet):
         responses={
             204: OpenApiResponse(description="Disliked"),
             403: OpenApiResponse(description="Authentication required"),
-        }
+        },
     )
     @action(detail=True, methods=["delete"])
     def dislike(self, request, pk=None):
@@ -245,13 +246,13 @@ class PostViewSet(viewsets.ModelViewSet):
     @extend_schema(
         methods=["GET"],
         summary="List post comments",
-        responses=CommentSerializer(many=True)
+        responses=CommentSerializer(many=True),
     )
     @extend_schema(
         methods=["POST"],
         summary="Add comment to post",
         request=CommentCreateSerializer,
-        responses={201: CommentSerializer}
+        responses={201: CommentSerializer},
     )
     @action(detail=True, methods=["get", "post"])
     def comments(self, request, pk=None):
@@ -272,7 +273,7 @@ class PostViewSet(viewsets.ModelViewSet):
         summary="Upload media files to post",
         description="Uploads images or videos using multipart/form-data.",
         request=MediaUploadSerializer,
-        responses={201: MediaSerializer(many=True)}
+        responses={201: MediaSerializer(many=True)},
     )
     @action(detail=True, methods=["post"], parser_classes=[MultiPartParser, FormParser])
     def media(self, request, pk=None):
@@ -288,11 +289,7 @@ class PostViewSet(viewsets.ModelViewSet):
         media_instances = []
 
         for item in files:
-            media_obj = Media.objects.create(
-                post=post,
-                file=item,
-                type=media_type
-            )
+            media_obj = Media.objects.create(post=post, file=item, type=media_type)
             media_instances.append(media_obj)
 
         return Response(MediaSerializer(media_instances, many=True).data, status=201)
